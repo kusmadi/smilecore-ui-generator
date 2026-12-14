@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use SmileCore\Auth\Middleware\Authenticate;
+use SmileCore\Routing\Router;
+
+/**
+ * Rute API admin untuk {{LABEL_PLURAL}} (dibuat `bake crud --ui`).
+ *
+ * Diautentikasi, dilindungi CSRF (tidak termasuk pengecualian `api/*`), dan
+ * memakai permission `{{TABLE}}.<aksi>`. Permission dibuat manual, mis.:
+ * php smile make:permission {{TABLE}}.view
+ */
+return function (Router $router): void {
+    $router->get('/admin/api/{{ROUTE}}', [\App\Http\Api\V1\{{MODEL}}Controller::class, 'index'])
+        ->name('admin.api.{{ROUTE_NAME}}.index')
+        ->middleware(Authenticate::class, 'can:{{TABLE}}.view');
+{{OPTION_ROUTE}}
+{{UPLOAD_ROUTE}}
+
+    $router->get('/admin/api/{{ROUTE}}/{id}', [\App\Http\Api\V1\{{MODEL}}Controller::class, 'show'])
+        ->where('id', '\d+')
+        ->name('admin.api.{{ROUTE_NAME}}.show')
+        ->middleware(Authenticate::class, 'can:{{TABLE}}.view');
+
+    $router->post('/admin/api/{{ROUTE}}', [\App\Http\Api\V1\{{MODEL}}Controller::class, 'store'])
+        ->name('admin.api.{{ROUTE_NAME}}.store')
+        ->middleware(Authenticate::class, 'can:{{TABLE}}.create');
+
+    $router->post('/admin/api/{{ROUTE}}/{id}', [\App\Http\Api\V1\{{MODEL}}Controller::class, 'update'])
+        ->where('id', '\d+')
+        ->name('admin.api.{{ROUTE_NAME}}.update')
+        ->middleware(Authenticate::class, 'can:{{TABLE}}.update');
+
+    $router->delete('/admin/api/{{ROUTE}}/{id}', [\App\Http\Api\V1\{{MODEL}}Controller::class, 'destroy'])
+        ->where('id', '\d+')
+        ->name('admin.api.{{ROUTE_NAME}}.destroy')
+        ->middleware(Authenticate::class, 'can:{{TABLE}}.delete');
+};

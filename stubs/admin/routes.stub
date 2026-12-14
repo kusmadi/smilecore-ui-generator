@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Controllers\AdminController;
+use App\Http\Api\V1\DashboardController;
+use SmileCore\Auth\Middleware\Authenticate;
+use SmileCore\Routing\Router;
+
+/*
+ * Route admin: halaman (hash routing di sisi klien) dan API admin.
+ *
+ * API admin berada di /admin/api/* sehingga TIDAK termasuk pengecualian CSRF
+ * `api/*`; permintaan tulis wajib membawa header X-CSRF-TOKEN.
+ */
+return function (Router $router): void {
+    $router->get('/admin', [AdminController::class, 'index'])
+        ->name('admin.index')
+        ->middleware(Authenticate::class);
+
+    // @bake:admin-api begin
+    $router->get('/admin/api/dashboard', [DashboardController::class, 'index'])
+        ->name('admin.api.dashboard')
+        ->middleware(Authenticate::class);
+    // @bake:admin-api end
+
+    // @bake:admin-resources begin
+    // @bake:admin-resources end
+};

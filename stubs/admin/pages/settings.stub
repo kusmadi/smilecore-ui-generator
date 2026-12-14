@@ -1,0 +1,74 @@
+<script lang="ts">
+  import { Badge, Button, Card, Switch, theme, toasts } from '@smilecore/aurora';
+  import type { ThemeMode } from '@smilecore/aurora';
+
+  const modes: Array<{ id: ThemeMode; label: string; description: string }> = [
+    { id: 'light', label: 'Terang', description: 'Selalu memakai token mode terang.' },
+    { id: 'dark', label: 'Gelap', description: 'Selalu memakai token mode gelap.' },
+    { id: 'system', label: 'Ikuti sistem', description: 'Mengikuti prefers-color-scheme perangkat.' },
+  ];
+
+  const accents = ['#2563EB', '#6D4AFF', '#0B7C89', '#15803D', '#C02525'];
+
+  let reduceMotion = $state(false);
+  let desktopNotifications = $state(false);
+
+  function setMode(mode: ThemeMode): void {
+    theme.setMode(mode);
+    toasts.success('Tema diperbarui', `Mode ${mode} diterapkan di perangkat ini.`);
+  }
+
+  function setAccent(color: string | null): void {
+    theme.setAccent(color);
+    toasts.info('Warna aksen diperbarui', color ?? 'Kembali ke aksen bawaan Aurora.');
+  }
+</script>
+
+<div class="smile-admin-stack">
+  <Card title="Tampilan" description="Preferensi disimpan di perangkat ini (localStorage), bukan di database.">
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+      {#each modes as mode (mode.id)}
+        <Button
+          variant={theme.mode === mode.id ? 'primary' : 'secondary'}
+          size="sm"
+          onclick={() => setMode(mode.id)}
+        >
+          {mode.label}
+          {#if theme.mode === mode.id}<Badge tone="accent">Aktif</Badge>{/if}
+        </Button>
+      {/each}
+    </div>
+
+    <div>
+      <p class="sc-field__label">Warna aksen</p>
+      <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem">
+        {#each accents as accent (accent)}
+          <button
+            type="button"
+            aria-label={`Aksen ${accent}`}
+            onclick={() => setAccent(accent)}
+            style="width:2rem;height:2rem;border-radius:9999px;border:2px solid var(--sc-color-border);background:{accent};cursor:pointer"
+          ></button>
+        {/each}
+        <Button variant="ghost" size="sm" onclick={() => setAccent(null)}>Aksen bawaan</Button>
+      </div>
+    </div>
+
+    <Switch
+      bind:checked={reduceMotion}
+      label="Kurangi animasi"
+      description="Preferensi ini hanya memengaruhi contoh; media query prefers-reduced-motion tetap dihormati."
+    />
+    <Switch
+      bind:checked={desktopNotifications}
+      label="Notifikasi desktop"
+      description="Meminta izin browser; belum mengirim push dari server."
+    />
+  </Card>
+
+  <Card title="Mode sistem" description="Tema mengikuti preferensi OS saat mode 'Ikuti sistem' dipilih.">
+    <p class="sc-field__hint" style="margin:0">
+      Semua warna berasal dari token <code>--sc-*</code>; mengganti tema tidak mengubah logika bisnis.
+    </p>
+  </Card>
+</div>

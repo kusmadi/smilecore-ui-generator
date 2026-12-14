@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Konfigurasi dasbor admin (dibaca App\Http\Api\V1\DashboardController).
+ *
+ * Semua tabel/kolom divalidasi sebelum dipakai. Entri dengan `permission`
+ * hanya dihitung bila pengguna memilikinya; entri tanpa permission boleh untuk
+ * semua admin yang login. Dasbor hanya mengirim agregat + beberapa baris
+ * terbaru — jangan mengganti dengan "SELECT *".
+ */
+return [
+    'title' => '{{TITLE}}',
+
+    // Kartu statistik: COUNT(*) dengan filter opsional.
+    'metrics' => [
+        ['key' => 'users', 'label' => 'Pengguna', 'table' => 'users', 'icon' => 'users'],
+        // ['key' => 'students', 'label' => 'Siswa aktif', 'table' => 'students', 'where' => ['status' => 'active'], 'permission' => 'students.view', 'icon' => 'graduation'],
+    ],
+
+    // Tren bulanan (maksimal 24 bulan) dari satu kolom tanggal.
+    'charts' => [
+        ['key' => 'users', 'title' => 'Pengguna baru', 'table' => 'users', 'date_column' => 'created_at', 'months' => 6, 'type' => 'line'],
+        // ['key' => 'audit', 'title' => 'Aktivitas audit', 'table' => 'audit_logs', 'date_column' => 'created_at', 'months' => 6, 'type' => 'bar', 'permission' => 'audit.view'],
+    ],
+
+    // Beberapa baris terbaru (limit 1–20).
+    'recent' => null,
+    // ['table' => 'audit_logs', 'title_column' => 'action', 'meta_column' => 'actor_name', 'time_column' => 'created_at', 'limit' => 5, 'permission' => 'audit.view'],
+
+    // Tautan cepat; href memakai hash route admin.
+    'quick_actions' => [
+        ['label' => 'Profil saya', 'href' => '#/profile', 'icon' => 'users'],
+        ['label' => 'Pengaturan', 'href' => '#/settings', 'icon' => 'settings'],
+    ],
+];

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use SmileCore\Auth\Auth;
+use SmileCore\Foundation\Paths;
+use SmileCore\Http\Response;
+use SmileCore\Security\Csrf;
+use SmileCore\Session\Session;
+use SmileCore\View\Engine;
+
+/**
+ * Merender shell admin (SPA hash-routing) dengan data sesi yang aman.
+ *
+ * Route-nya dilindungi middleware Authenticate; controller tetap memeriksa user
+ * sebagai lapisan kedua. Bootstrap memuat user, permission, dan token CSRF —
+ * tidak pernah password, token API, atau data sensitif lain.
+ */
+final class AdminController
+{
+    public function __construct(
+        private readonly Auth $auth,
+        private readonly Csrf $csrf,
+        private readonly Engine $views,
+        private readonly Paths $paths,
+    ) {
+    }
+
+    public function index(ServerRequestInterface $request, Session $session): ResponseInterface
+    {
+        $user = $this->auth->user($session);
+
+        if ($user === null) {
+            return Response::redirect('/login', 302);
+        }
+
+        $script = $this->paths->public('assets', 'admin', 'app.js');
+        $version = is_file($script) ? (string) filemtime($script) : null;
+        $query = $version === null ? '' : '?v=' . $version;
+
+        return Response::html($this->views->render('admin', [
+            'bootstrap' => [
+                'title' => '{{TITLE}}',
+                'theme' => '{{THEME}}',
+                'csrf' => $this->csrf->token($session),
+                'loginUrl' => '/login',
+                'logoutUrl' => '/logout',
+                'permissions' => $user->permissions(),
+                'user' => [
+                    'id' => (int) $user->getKey(),
+                    'name' => (string) $user->getAttribute('name'),
+                    'email' => (string) $user->getAttribute('email'),
+                ],
+            ],
+            'assetCss' => '/assets/admin/app.css' . $query,
+            'assetJs' => '/assets/admin/app.js' . $query,
+            'assetsBuilt' => $version !== null,
+        ]));
+    }
+}

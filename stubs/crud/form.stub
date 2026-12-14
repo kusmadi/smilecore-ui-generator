@@ -1,0 +1,103 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Alert, Button, Card, FormField, Input, Select, Skeleton, Switch, Textarea, toasts{{AURORA_EXTRA_IMPORTS}} } from '@smilecore/aurora';
+  import type { Row } from '@smilecore/aurora';
+  import { ApiError, api } from '../api';
+{{EXTRA_IMPORTS}}
+
+  let { id = '', can }: { id?: string; can: (permission: string) => boolean } = $props();
+
+  const editing = $derived(id !== '');
+  const base = '/admin/api/{{ROUTE}}';
+
+  let form = $state({
+{{FORM_STATE}}
+  });
+
+  let errors = $state<Record<string, string[]>>({});
+  let error = $state<string | null>(null);
+  let loading = $state(false);
+  let saving = $state(false);{{HELPERS}}
+
+  async function load(): Promise<void> {
+    if (!editing) {
+      return;
+    }
+
+    loading = true;
+
+    try {
+      const response = await api<{ data: Row }>(`${base}/${id}`);
+      const row = response.data;
+
+{{FORM_ASSIGN}}
+    } catch (exception) {
+      error = exception instanceof ApiError ? exception.message : 'Data gagal dimuat.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function submit(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    errors = {};
+    error = null;
+    saving = true;
+
+    try {
+{{SUBMIT_BODY}}
+
+      const response = await api<{ data: Row }>(editing ? `${base}/${id}` : base, {
+        method: 'POST',
+        body,
+      });
+
+      toasts.success(editing ? 'Perubahan disimpan' : 'Data ditambahkan', '{{LABEL}} berhasil disimpan.');
+      window.location.hash = `#/{{ROUTE}}/${String(response.data['{{PRIMARY}}'])}`;
+    } catch (exception) {
+      if (exception instanceof ApiError) {
+        errors = exception.errors;
+        error = exception.message;
+        toasts.error('Validasi gagal', exception.message);
+      } else {
+        error = 'Penyimpanan gagal. Coba lagi.';
+      }
+    } finally {
+      saving = false;
+    }
+  }
+
+  $effect(() => {
+    if (!can(editing ? '{{TABLE}}.update' : '{{TABLE}}.create')) {
+      error = 'Anda tidak memiliki izin untuk menyimpan {{LABEL}}.';
+    }
+  });
+
+  onMount(() => {
+    void load();{{LOAD_OPTIONS}}
+  });
+</script>
+
+<Card
+  title={editing ? 'Ubah {{LABEL}}' : 'Tambah {{LABEL}}'}
+  description="Validasi otoritatif dijalankan di server; pesan galat ditampilkan per kolom."
+>
+  {#if loading}
+    <Skeleton lines={6} height="1.4rem" label="Memuat data" />
+  {:else}
+    {#if error}
+      <Alert tone="danger" title="Tidak dapat menyimpan">{error}</Alert>
+    {/if}{{RELATION_ALERT}}
+
+    <form onsubmit={submit} style="display:flex;flex-direction:column;gap:1rem">
+{{FORM_FIELDS}}
+
+      <div style="display:flex;gap:.5rem">
+        <Button type="submit" loading={saving} disabled={(editing ? !can('{{TABLE}}.update') : !can('{{TABLE}}.create')){{UPLOADING_OR}}}>
+          Simpan
+        </Button>
+        <Button variant="secondary" onclick={() => (window.location.hash = '#/{{ROUTE}}')}>Batal</Button>
+      </div>
+    </form>
+  {/if}
+</Card>

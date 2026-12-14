@@ -1,0 +1,45 @@
+# Admin panel (Aurora UI)
+
+Dihasilkan oleh `php smile make:admin`. Shell, sidebar, navbar, notification center,
+theme switcher, dashboard, profil, pengaturan, dan halaman 404 memakai
+`@smilecore/aurora`.
+
+## Build
+
+```bash
+npm install
+npm run build      # menghasilkan public/assets/admin/app.js + app.css
+```
+
+Server produksi **tidak** membutuhkan Node: hasil build di `public/assets/admin`
+disajikan sebagai aset statis. Jalankan `npm run build` setiap kali sumber admin berubah
+(mis. setelah `php smile bake crud X --ui`).
+
+## Pengembangan
+
+```bash
+npm run dev        # Vite di port 5173
+```
+
+Dev server membutuhkan bootstrap dari PHP (`data-bootstrap`), jadi untuk melihat panel
+lengkap jalankan `php smile serve` dan akses `/admin` setelah build. Vite dev murni hanya
+berguna untuk memeriksa komponen tanpa data sesi.
+
+## Struktur
+
+```text
+src/main.ts         mount + tema awal
+src/bootstrap.ts    membaca user/permission/CSRF dari atribut data
+src/api.ts          fetch same-origin + header CSRF, error terstruktur
+src/navigation.ts   menu (permission-aware, ditambah `bake crud --ui`)
+src/App.svelte      AppShell + hash router
+src/pages/*.svelte  halaman
+```
+
+## Keamanan
+
+- Semua endpoint admin berada di `/admin/api/*` dan memakai middleware `Authenticate`.
+- Jalur itu **tidak** termasuk pengecualian CSRF `api/*`, jadi POST/PUT/DELETE wajib
+  mengirim `X-CSRF-TOKEN` (sudah dilakukan `src/api.ts`).
+- `permission` pada menu/aksi hanya menyembunyikan UI; otorisasi sebenarnya tetap di
+  middleware route dan/atau service di server.

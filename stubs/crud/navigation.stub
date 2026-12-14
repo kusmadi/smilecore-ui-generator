@@ -1,0 +1,16 @@
+import type { NavGroup } from '@smilecore/aurora';
+
+/** Menu resource {{LABEL_PLURAL}} (dibuat oleh `bake crud --ui`). */
+export const navigation: NavGroup[] = [
+  {
+    label: 'Data',
+    items: [
+      {
+        label: '{{LABEL_PLURAL}}',
+        href: '#/{{ROUTE}}',
+        icon: 'folder',
+        permission: '{{TABLE}}.view',
+      },
+    ],
+  },
+];

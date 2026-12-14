@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+/** @var array<string, mixed> $bootstrap */
+$bootstrapJson = json_encode(
+    $bootstrap,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+);
+?>
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title><?= $this->e($bootstrap['title'] ?? 'Admin') ?></title>
+    <link rel="stylesheet" href="<?= $this->e($assetCss) ?>">
+</head>
+<body style="margin:0">
+    <?php if (!$assetsBuilt): ?>
+        <div style="max-width:44rem;margin:2rem auto;padding:1.25rem;border:1px solid var(--sc-color-warning);border-radius:.75rem;font-family:system-ui,sans-serif">
+            <strong>Aset admin belum dibangun.</strong>
+            <p style="margin:.5rem 0 0">
+                Jalankan <code>cd {{JS_DIR}} &amp;&amp; npm install &amp;&amp; npm run build</code>,
+                lalu muat ulang halaman ini.
+            </p>
+        </div>
+    <?php endif; ?>
+
+    <div id="smile-admin" data-bootstrap="<?= $this->e($bootstrapJson) ?>"></div>
+
+    <noscript>
+        <p style="padding:1rem">Panel admin memerlukan JavaScript.</p>
+    </noscript>
+
+    <script type="module" src="<?= $this->e($assetJs) ?>"></script>
+</body>
+</html>

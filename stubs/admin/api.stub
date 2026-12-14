@@ -1,0 +1,72 @@
+import { readBootstrap } from './bootstrap';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly errors: Record<string, string[]>;
+
+  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
+  }
+}
+
+/**
+ * Pemanggil API admin: same-origin, cookie sesi, dan header CSRF.
+ * Endpoint /admin/api/* tidak dikecualikan dari VerifyCsrfToken di server.
+ */
+/**
+ * API admin mengirim daftar pesan per kolom; controller kustom mungkin mengirim satu
+ * string. Keduanya dinormalkan agar form selalu membaca `errors[field][0]`.
+ */
+function normalizeErrors(value: unknown): Record<string, string[]> {
+  if (value === null || typeof value !== 'object') {
+    return {};
+  }
+
+  const normalized: Record<string, string[]> = {};
+
+  for (const [field, messages] of Object.entries(value as Record<string, unknown>)) {
+    if (Array.isArray(messages)) {
+      normalized[field] = messages.map(String);
+    } else if (typeof messages === 'string') {
+      normalized[field] = [messages];
+    }
+  }
+
+  return normalized;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { csrf } = readBootstrap();
+  const headers = new Headers(init.headers);
+
+  headers.set('Accept', 'application/json');
+  headers.set('X-CSRF-TOKEN', csrf);
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(path, { ...init, credentials: 'same-origin', headers });
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const payload = (await response.json().catch(() => null)) as unknown;
+
+  if (!response.ok) {
+    const body = payload as { message?: string; errors?: unknown } | null;
+
+    throw new ApiError(
+      response.status,
+      body?.message ?? `Permintaan gagal (HTTP ${response.status}).`,
+      normalizeErrors(body?.errors),
+    );
+  }
+
+  return payload as T;
+}

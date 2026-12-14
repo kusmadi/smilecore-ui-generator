@@ -1,0 +1,39 @@
+<script lang="ts">
+  import { Badge, Button, Card, EmptyState, Icon, notifications } from '@smilecore/aurora';
+  import { formatRelative } from '@smilecore/aurora';
+</script>
+
+<Card title="Notifikasi" description="Sumber data aplikasi; diisi lewat store notifikasi atau endpoint Anda sendiri.">
+  {#snippet actions()}
+    <div style="display:flex;align-items:center;gap:.5rem">
+      {#if notifications.unread > 0}<Badge tone="accent">{notifications.unread} belum dibaca</Badge>{/if}
+      <Button variant="ghost" size="sm" onclick={() => notifications.markAllRead()}>Tandai semua dibaca</Button>
+    </div>
+  {/snippet}
+
+  {#if notifications.items.length === 0}
+    <EmptyState
+      title="Tidak ada notifikasi"
+      description="Notifikasi yang dikirim aplikasi akan muncul di sini dan pada lonceng di navbar."
+      icon="bell"
+    />
+  {:else}
+    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem">
+      {#each notifications.items as item (item.id)}
+        <li
+          style="display:flex;gap:.75rem;align-items:flex-start;padding:.75rem;border:1px solid var(--sc-color-border);border-radius:var(--sc-radius-md);background:{item.read === true ? 'transparent' : 'var(--sc-color-accent-soft)'}"
+        >
+          <Icon name={item.tone === 'danger' ? 'alert-circle' : item.tone === 'success' ? 'check-circle' : 'info'} size={18} />
+          <div style="flex:1;min-width:0">
+            <p style="margin:0;font-weight:600;font-size:var(--sc-text-sm)">{item.title}</p>
+            {#if item.body}<p class="sc-field__hint" style="margin:.15rem 0">{item.body}</p>{/if}
+            <p class="sc-field__hint" style="margin:.15rem 0">{formatRelative(item.time)}</p>
+          </div>
+          {#if item.read !== true}
+            <Button variant="ghost" size="sm" onclick={() => notifications.markRead(item.id)}>Tandai</Button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</Card>

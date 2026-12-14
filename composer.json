@@ -1,0 +1,22 @@
+{
+    "name": "smilecore/ui-generator",
+    "description": "SmileCore admin/dashboard/CRUD UI generator: Svelte 5 admin panel wired to Aurora UI.",
+    "type": "library",
+    "license": "MIT",
+    "version": "1.0.0-rc",
+    "require": {
+        "php": ">=8.4.1",
+        "smilecore/smile": "1.0.0-rc",
+        "smilecore/framework": "1.0.0-rc"
+    },
+    "autoload": {
+        "psr-4": {
+            "SmileCore\\UiGenerator\\": "src/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

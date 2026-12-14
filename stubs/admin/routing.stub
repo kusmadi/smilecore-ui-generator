@@ -1,0 +1,28 @@
+import type { Component } from 'svelte';
+
+export interface AdminRoute {
+  pattern: RegExp;
+  component: Component<{ can: (permission: string) => boolean; id?: string }>;
+}
+
+/**
+ * Setiap resource hasil `bake crud --ui` menulis `pages/<Model>.routes.ts`.
+ * Vite menggabungkannya saat build — tidak ada file bersama yang perlu diedit.
+ */
+const modules = import.meta.glob<{ routes?: AdminRoute[] }>('./pages/*.routes.ts', { eager: true });
+
+export const resourceRoutes: AdminRoute[] = Object.values(modules).flatMap((module) => module.routes ?? []);
+
+export function matchRoute(path: string): { route: AdminRoute; id?: string } | null {
+  const target = '/' + path.replace(/^\/+/, '').replace(/\/+$/, '');
+
+  for (const route of resourceRoutes) {
+    const match = target.match(route.pattern);
+
+    if (match) {
+      return { route, id: match[1] };
+    }
+  }
+
+  return null;
+}

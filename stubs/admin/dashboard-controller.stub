@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1;
+
+use DateTimeImmutable;
+use Psr\Http\Message\ResponseInterface;
+use SmileCore\Auth\Auth;
+use SmileCore\Auth\Gate;
+use SmileCore\Auth\User;
+use SmileCore\Config\Config;
+use SmileCore\Database\Connection\Connection;
+use SmileCore\Http\Response;
+use SmileCore\Session\Session;
+use Throwable;
+
+/**
+ * API agregat dasbor.
+ *
+ * Hanya menghitung (COUNT), mengambil maksimal beberapa baris terbaru, dan
+ * menyaring setiap entri dengan permission — tidak pernah mengirim seluruh isi
+ * tabel. Tabel/kolom dari konfigurasi divalidasi sebelum masuk SQL.
+ */
+final class DashboardController
+{
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly Config $config,
+        private readonly Gate $gate,
+        private readonly Auth $auth,
+    ) {
+    }
+
+    public function index(Session $session): ResponseInterface
+    {
+        $user = $this->auth->user($session);
+        $config = $this->config->get('dashboard', []);
+        $config = is_array($config) ? $config : [];
+
+        $stats = [];
+
+        foreach ($this->entries($config, 'metrics') as $index => $metric) {
+            if (!$this->allowed($user, $metric['permission'] ?? null)) {
+                continue;
+            }
+
+            try {
+                $stats[] = [
+                    'key' => (string) ($metric['key'] ?? 'metric-' . $index),
+                    'label' => (string) ($metric['label'] ?? 'Metrik'),
+                    'value' => $this->count($metric),
+                    'icon' => isset($metric['icon']) ? (string) $metric['icon'] : null,
+                ];
+            } catch (Throwable) {
+                // Tabel belum ada / kolom berubah: metrik dilewati, dasbor tetap tampil.
+                continue;
+            }
+        }
+
+        $charts = [];
+
+        foreach ($this->entries($config, 'charts') as $index => $chart) {
+            if (!$this->allowed($user, $chart['permission'] ?? null)) {
+                continue;
+            }
+
+            try {
+                $charts[] = $this->chart($chart, $index);
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        $recent = [];
+        $recentConfig = $config['recent'] ?? null;
+
+        if (is_array($recentConfig) && $this->allowed($user, $recentConfig['permission'] ?? null)) {
+            try {
+                $recent = $this->recent($recentConfig);
+            } catch (Throwable) {
+                $recent = [];
+            }
+        }
+
+        $quickActions = [];
+
+        foreach ($this->entries($config, 'quick_actions') as $action) {
+            if (!isset($action['label'], $action['href']) || !$this->allowed($user, $action['permission'] ?? null)) {
+                continue;
+            }
+
+            $quickActions[] = [
+                'label' => (string) $action['label'],
+                'href' => (string) $action['href'],
+                'icon' => isset($action['icon']) ? (string) $action['icon'] : null,
+            ];
+        }
+
+        return Response::json([
+            'title' => (string) ($config['title'] ?? 'Dasbor'),
+            'stats' => $stats,
+            'charts' => $charts,
+            'recent' => $recent,
+            'quickActions' => $quickActions,
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function entries(array $config, string $key): array
+    {
+        $entries = $config[$key] ?? [];
+        $result = [];
+
+        if (!is_array($entries)) {
+            return $result;
+        }
+
+        foreach ($entries as $entry) {
+            if (is_array($entry)) {
+                $result[] = $entry;
+            }
+        }
+
+        return $result;
+    }
+
+    private function allowed(?User $user, mixed $permission): bool
+    {
+        if (!is_string($permission) || $permission === '') {
+            return true;
+        }
+
+        return $user !== null && $this->gate->allows($user, $permission);
+    }
+
+    /**
+     * @param array<string, mixed> $metric
+     */
+    private function count(array $metric): int
+    {
+        $table = $this->identifier((string) ($metric['table'] ?? ''));
+        $query = $this->connection->table($table);
+        $where = $metric['where'] ?? [];
+
+        if (is_array($where)) {
+            foreach ($where as $column => $value) {
+                if (is_string($column) && (is_string($value) || is_int($value) || is_bool($value))) {
+                    $query->where($this->identifier($column), $value);
+                }
+            }
+        }
+
+        return $query->count();
+    }
+
+    /**
+     * @param array<string, mixed> $chart
+     *
+     * @return array<string, mixed>
+     */
+    private function chart(array $chart, int $index): array
+    {
+        $table = $this->identifier((string) ($chart['table'] ?? ''));
+        $column = $this->identifier((string) ($chart['date_column'] ?? 'created_at'));
+        $months = max(1, min(24, (int) ($chart['months'] ?? 6)));
+        $since = (new DateTimeImmutable('first day of -' . ($months - 1) . ' month'))->format('Y-m-d');
+
+        $rows = $this->connection->select(
+            sprintf(
+                'SELECT DATE_FORMAT(`%s`, \'%%Y-%%m\') AS bucket, COUNT(*) AS total FROM `%s` WHERE `%s` >= ? GROUP BY bucket ORDER BY bucket',
+                $column,
+                $table,
+                $column,
+            ),
+            [$since],
+        );
+
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(string) $row['bucket']] = (int) $row['total'];
+        }
+
+        $data = [];
+        $cursor = new DateTimeImmutable('first day of -' . ($months - 1) . ' month');
+
+        for ($i = 0; $i < $months; $i++) {
+            $bucket = $cursor->format('Y-m');
+            $data[] = [
+                'label' => $cursor->format('M'),
+                'value' => $counts[$bucket] ?? 0,
+            ];
+            $cursor = $cursor->modify('+1 month');
+        }
+
+        return [
+            'key' => (string) ($chart['key'] ?? 'chart-' . $index),
+            'title' => (string) ($chart['title'] ?? 'Tren'),
+            'type' => ($chart['type'] ?? 'line') === 'bar' ? 'bar' : 'line',
+            'xKey' => 'label',
+            'series' => [
+                ['key' => 'value', 'label' => (string) ($chart['series_label'] ?? 'Jumlah')],
+            ],
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return list<array{title: string, meta?: string, time?: string}>
+     */
+    private function recent(array $config): array
+    {
+        $table = $this->identifier((string) ($config['table'] ?? ''));
+        $title = $this->identifier((string) ($config['title_column'] ?? 'id'));
+        $time = $this->identifier((string) ($config['time_column'] ?? 'created_at'));
+        $meta = isset($config['meta_column']) ? $this->identifier((string) $config['meta_column']) : null;
+        $limit = max(1, min(20, (int) ($config['limit'] ?? 5)));
+
+        $rows = $this->connection->table($table)->orderBy($time, 'desc')->limit($limit)->get();
+        $items = [];
+
+        foreach ($rows as $row) {
+            $item = ['title' => (string) ($row[$title] ?? '')];
+
+            if ($meta !== null && isset($row[$meta])) {
+                $item['meta'] = (string) $row[$meta];
+            }
+
+            if (isset($row[$time])) {
+                $item['time'] = (string) $row[$time];
+            }
+
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    private function identifier(string $value): string
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $value) !== 1) {
+            throw new \InvalidArgumentException(sprintf('Identifier tidak valid: "%s".', $value));
+        }
+
+        return $value;
+    }
+}

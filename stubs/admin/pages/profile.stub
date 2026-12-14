@@ -1,0 +1,53 @@
+<script lang="ts">
+  import { Avatar, Badge, Button, Card } from '@smilecore/aurora';
+  import type { AdminBootstrap } from '../bootstrap';
+
+  let { bootstrap }: { bootstrap: AdminBootstrap } = $props();
+
+  let signingOut = $state(false);
+
+  async function logout(): Promise<void> {
+    signingOut = true;
+
+    try {
+      await fetch(bootstrap.logoutUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRF-TOKEN': bootstrap.csrf },
+      });
+    } finally {
+      window.location.href = bootstrap.loginUrl;
+    }
+  }
+</script>
+
+<div class="smile-admin-split">
+  <Card title="Profil saya" description="Data akun dibaca dari sesi server; perubahan profil belum tersedia di v1.">
+    <div style="display:flex;align-items:center;gap:1rem">
+      <Avatar name={bootstrap.user.name} size="lg" />
+      <div>
+        <p style="margin:0;font-weight:600">{bootstrap.user.name}</p>
+        <p class="sc-field__hint">{bootstrap.user.email}</p>
+      </div>
+    </div>
+
+    <dl style="display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1rem;margin:0">
+      <dt class="sc-field__hint">ID pengguna</dt>
+      <dd style="margin:0">{bootstrap.user.id}</dd>
+      <dt class="sc-field__hint">Permission</dt>
+      <dd style="margin:0;display:flex;flex-wrap:wrap;gap:.35rem">
+        {#if bootstrap.permissions.length === 0}
+          <Badge>Tidak ada permission eksplisit</Badge>
+        {:else}
+          {#each bootstrap.permissions as permission (permission)}
+            <Badge tone="accent">{permission}</Badge>
+          {/each}
+        {/if}
+      </dd>
+    </dl>
+  </Card>
+
+  <Card title="Sesi" description="Keluar mencabut sesi di server dan mengalihkan ke halaman login.">
+    <Button variant="danger" loading={signingOut} onclick={logout}>Keluar</Button>
+  </Card>
+</div>

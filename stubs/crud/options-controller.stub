@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1;
+
+use Psr\Http\Message\ResponseInterface;
+use SmileCore\Database\Connection\Connection;
+use SmileCore\Http\Response;
+
+/**
+ * Pilihan dropdown relasi untuk {{LABEL_PLURAL}} (dibuat `bake crud --ui`).
+ *
+ * Daftar kolom relasi berasal dari schema; label memakai kolom `name` pada tabel tujuan.
+ * Sesuaikan RELATIONS bila tabel memakai kolom label lain.
+ */
+final class {{MODEL}}OptionsController
+{
+    /**
+     * @var array<string, array{table: string, label: string}>
+     */
+    private const RELATIONS = [
+{{RELATIONS}}
+    ];
+
+    public function __construct(private readonly Connection $db)
+    {
+    }
+
+    public function __invoke(string $field): ResponseInterface
+    {
+        $relation = self::RELATIONS[$field] ?? null;
+
+        if ($relation === null) {
+            return Response::json(['message' => 'Relasi tidak dikenal.'], 404);
+        }
+
+        $rows = $this->db->table($relation['table'])
+            ->select(['id', $relation['label']])
+            ->orderBy($relation['label'])
+            ->limit(200)
+            ->get();
+
+        $options = [];
+
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $id = (string) ($row['id'] ?? '');
+            $label = (string) ($row[$relation['label']] ?? $id);
+
+            $options[] = ['value' => $id, 'label' => $label === '' ? $id : $label];
+        }
+
+        return Response::json(['data' => $options]);
+    }
+}

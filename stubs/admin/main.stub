@@ -1,0 +1,23 @@
+import { mount } from 'svelte';
+import '@smilecore/aurora/aurora.css';
+import './app.css';
+import App from './App.svelte';
+import { theme } from '@smilecore/aurora';
+import { readBootstrap } from './bootstrap';
+
+const bootstrap = readBootstrap();
+
+theme.start();
+
+// Tema bawaan dari generator hanya dipakai bila pengguna belum memilih sendiri.
+if (window.localStorage.getItem('smilecore.theme') === null) {
+  theme.setMode('{{THEME}}');
+}
+
+const target = document.getElementById('smile-admin');
+
+if (target === null) {
+  throw new Error('Elemen #smile-admin tidak ditemukan.');
+}
+
+mount(App, { target, props: { bootstrap } });

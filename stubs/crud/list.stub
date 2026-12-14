@@ -1,0 +1,194 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { Alert, Button, Card, DataTable, Dialog, Icon, Input, Pagination, toasts } from '@smilecore/aurora';
+  import type { Column, Row } from '@smilecore/aurora';
+  import { ApiError, api } from '../api';
+
+  let { can }: { can: (permission: string) => boolean; id?: string } = $props();
+
+  const columns: Column[] = [
+{{COLUMNS}}
+  ];
+
+  interface ListResponse {
+    data: Row[];
+    meta: { current_page: number; last_page: number; per_page: number; total: number };
+  }
+
+  const base = '/admin/api/{{ROUTE}}';
+  const keyOf = (row: Row): string => String(row['{{PRIMARY}}'] ?? '');
+  const detailUrl = (row: Row): string => `#/{{ROUTE}}/${keyOf(row)}`;
+
+  let rows = $state<Row[]>([]);
+  let total = $state(0);
+  let page = $state(1);
+  let lastPage = $state(1);
+  let loadedPage = $state(1);
+  let search = $state('');
+  let sort = $state('{{PRIMARY}}');
+  let direction = $state<'asc' | 'desc'>('desc');
+  let loading = $state(true);
+  let error = $state<string | null>(null);
+  let confirmOpen = $state(false);
+  let pending = $state<Row | null>(null);
+  let deleting = $state(false);
+  let debounce: ReturnType<typeof setTimeout> | undefined;
+
+  async function load(): Promise<void> {
+    loading = true;
+    error = null;
+
+    const params = new URLSearchParams({ page: String(page), sort, dir: direction });
+
+    if (search.trim() !== '') {
+      params.set('q', search.trim());
+    }
+
+    try {
+      const response = await api<ListResponse>(`${base}?${params.toString()}`);
+      rows = response.data;
+      total = response.meta.total;
+      lastPage = response.meta.last_page;
+      loadedPage = page;
+    } catch (exception) {
+      error = exception instanceof ApiError ? exception.message : 'Daftar {{LABEL_PLURAL}} gagal dimuat.';
+      rows = [];
+    } finally {
+      loading = false;
+    }
+  }
+
+  function onSearch(): void {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      page = 1;
+      void load();
+    }, 250);
+  }
+
+  function askDelete(row: Row): void {
+    pending = row;
+    confirmOpen = true;
+  }
+
+  async function remove(): Promise<void> {
+    if (pending === null) {
+      return;
+    }
+
+    deleting = true;
+
+    try {
+      await api(`${base}/${keyOf(pending)}`, { method: 'DELETE' });
+      confirmOpen = false;
+      pending = null;
+      toasts.success('Dihapus', 'Data berhasil dihapus.');
+      await load();
+    } catch (exception) {
+      toasts.error('Gagal menghapus', exception instanceof ApiError ? exception.message : 'Terjadi kesalahan.');
+    } finally {
+      deleting = false;
+    }
+  }
+
+  $effect(() => {
+    if (page !== loadedPage) {
+      void load();
+    }
+  });
+
+  onMount(load);
+</script>
+
+<Card title="{{LABEL_PLURAL}}" description="Cari, urutkan, dan kelola data {{LABEL}}.">
+  {#snippet actions()}
+    {#if can('{{TABLE}}.create')}
+      <Button size="sm" onclick={() => (window.location.hash = '#/{{ROUTE}}/create')}>
+        <Icon name="plus" size={14} /> Tambah
+      </Button>
+    {/if}
+  {/snippet}
+
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
+    <div style="min-width:14rem;flex:1">
+      <label class="sc-visually-hidden" for="cari-{{ROUTE}}">Cari {{LABEL_PLURAL}}</label>
+      <Input
+        id="cari-{{ROUTE}}"
+        type="search"
+        bind:value={search}
+        placeholder="Cari {{LABEL}}…"
+        oninput={onSearch}
+      />
+    </div>
+    <span class="sc-field__hint">{total} data</span>
+  </div>
+
+  {#if error}
+    <Alert tone="danger" title="Gagal memuat">
+      {error}
+      <div style="margin-top:.75rem">
+        <Button variant="secondary" size="sm" onclick={load}>Coba lagi</Button>
+      </div>
+    </Alert>
+  {/if}
+
+  <DataTable
+    {columns}
+    rows={rows}
+    loading={loading}
+    searchable={false}
+    label="Daftar {{LABEL_PLURAL}}"
+    emptyTitle="Belum ada {{LABEL}}"
+    emptyDescription="Tambahkan data baru atau ubah kata kunci pencarian."
+    showFooter={false}
+    onsort={(column, next) => {
+      sort = column;
+      direction = next;
+      page = 1;
+      void load();
+    }}
+    onRowClick={(row) => (window.location.hash = detailUrl(row))}
+  >
+    {#snippet rowActions(row)}
+      <div style="display:flex;gap:.25rem;justify-content:flex-end">
+        <Button variant="ghost" size="sm" iconOnly ariaLabel="Lihat detail" onclick={() => (window.location.hash = detailUrl(row))}>
+          <Icon name="file-text" size={14} />
+        </Button>
+        {#if can('{{TABLE}}.update')}
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            ariaLabel="Ubah data"
+            onclick={() => (window.location.hash = `#/{{ROUTE}}/${keyOf(row)}/edit`)}
+          >
+            <Icon name="pencil" size={14} />
+          </Button>
+        {/if}
+        {#if can('{{TABLE}}.delete')}
+          <Button variant="ghost" size="sm" iconOnly ariaLabel="Hapus data" onclick={() => askDelete(row)}>
+            <Icon name="trash" size={14} />
+          </Button>
+        {/if}
+      </div>
+    {/snippet}
+  </DataTable>
+
+  {#if lastPage > 1}
+    <div style="display:flex;justify-content:flex-end">
+      <Pagination bind:page pages={lastPage} />
+    </div>
+  {/if}
+</Card>
+
+<Dialog
+  bind:open={confirmOpen}
+  title="Hapus {{LABEL}}?"
+  description="Tindakan ini tidak dapat dibatalkan."
+  size="sm"
+>
+  {#snippet footer()}
+    <Button variant="secondary" onclick={() => (confirmOpen = false)}>Batal</Button>
+    <Button variant="danger" loading={deleting} onclick={remove}>Hapus</Button>
+  {/snippet}
+</Dialog>

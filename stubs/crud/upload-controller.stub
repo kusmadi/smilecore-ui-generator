@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1;
+
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use SmileCore\Http\Response;
+use SmileCore\Storage\Exception\InvalidUploadException;
+use SmileCore\Storage\Upload;
+
+/**
+ * Unggah berkas untuk {{LABEL_PLURAL}} (dibuat `bake crud --ui`).
+ *
+ * Tipe berkas dan ukuran ditentukan `config/storage.php` (`uploads.mime`, `uploads.max_bytes`),
+ * bukan oleh nama atau MIME dari browser. Yang disimpan hanya path hasil unggahan.
+ */
+final class {{MODEL}}UploadController
+{
+    public function __construct(private readonly Upload $upload)
+    {
+    }
+
+    public function __invoke(ServerRequestInterface $request): ResponseInterface
+    {
+        $file = $request->getUploadedFiles()['file'] ?? null;
+
+        if (!$file instanceof UploadedFileInterface) {
+            return Response::json(['message' => 'Berkas wajib diunggah.'], 422);
+        }
+
+        try {
+            $stored = $this->upload->store($file, '{{TABLE}}');
+        } catch (InvalidUploadException $exception) {
+            return Response::json(['message' => $exception->getMessage()], 422);
+        }
+
+        return Response::json([
+            'data' => [
+                'path' => $stored->path,
+                'name' => $stored->originalName,
+                'mime_type' => $stored->mimeType,
+                'size' => $stored->size,
+            ],
+        ]);
+    }
+}

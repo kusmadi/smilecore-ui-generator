@@ -1,0 +1,15 @@
+<script lang="ts">
+  import { Button, Card, EmptyState } from '@smilecore/aurora';
+</script>
+
+<Card>
+  <EmptyState
+    title="Halaman tidak ditemukan"
+    description="Alamat ini tidak dikenal oleh router admin. Periksa menu atau kembali ke dasbor."
+    icon="alert-circle"
+  >
+    {#snippet action()}
+      <Button variant="secondary" size="sm" onclick={() => (window.location.hash = '#/')}>Kembali ke dasbor</Button>
+    {/snippet}
+  </EmptyState>
+</Card>

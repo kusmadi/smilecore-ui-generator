@@ -1,0 +1,49 @@
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface AdminBootstrap {
+  title: string;
+  theme: 'light' | 'dark' | 'system';
+  csrf: string;
+  loginUrl: string;
+  logoutUrl: string;
+  permissions: string[];
+  user: AdminUser;
+}
+
+/**
+ * Membaca data sesi yang dirender server ke atribut data-bootstrap.
+ * JSON di-escape server (JSON_HEX_*) sehingga aman di dalam atribut HTML.
+ */
+export function readBootstrap(): AdminBootstrap {
+  const element = document.getElementById('smile-admin');
+  const raw = element?.dataset.bootstrap;
+
+  if (!raw) {
+    throw new Error('Data bootstrap admin tidak ditemukan. Muat halaman melalui /admin, bukan file statis.');
+  }
+
+  const parsed = JSON.parse(raw) as Partial<AdminBootstrap>;
+
+  if (!parsed.user || !parsed.csrf) {
+    throw new Error('Data bootstrap admin tidak lengkap.');
+  }
+
+  return {
+    title: parsed.title ?? 'Admin',
+    theme: parsed.theme ?? 'system',
+    csrf: parsed.csrf,
+    loginUrl: parsed.loginUrl ?? '/login',
+    logoutUrl: parsed.logoutUrl ?? '/logout',
+    permissions: Array.isArray(parsed.permissions) ? parsed.permissions : [],
+    user: parsed.user,
+  };
+}
+
+/** True bila pengguna memiliki permission; server tetap menjadi otoritas akhir. */
+export function allows(permissions: string[], permission: string): boolean {
+  return permissions.includes('*') || permissions.includes(permission);
+}

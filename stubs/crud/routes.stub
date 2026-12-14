@@ -1,0 +1,12 @@
+import type { Component } from 'svelte';
+import List from './{{MODEL}}List.svelte';
+import Form from './{{MODEL}}Form.svelte';
+import Detail from './{{MODEL}}Detail.svelte';
+
+/** Rute hash untuk resource {{LABEL_PLURAL}} (dibuat oleh `bake crud --ui`). */
+export const routes: Array<{ pattern: RegExp; component: Component<{ can: (permission: string) => boolean; id?: string }> }> = [
+  { pattern: /^\/{{ROUTE}}\/create$/, component: Form },
+  { pattern: /^\/{{ROUTE}}\/([^/]+)\/edit$/, component: Form },
+  { pattern: /^\/{{ROUTE}}\/([^/]+)$/, component: Detail },
+  { pattern: /^\/{{ROUTE}}$/, component: List },
+];

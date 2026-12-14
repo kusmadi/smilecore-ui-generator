@@ -1,0 +1,81 @@
+<script lang="ts">
+  import { AppShell } from '@smilecore/aurora';
+  import type { CommandItem, NavItem } from '@smilecore/aurora';
+  import Dashboard from './pages/Dashboard.svelte';
+  import NotificationsPage from './pages/Notifications.svelte';
+  import NotFound from './pages/NotFound.svelte';
+  import Profile from './pages/Profile.svelte';
+  import Settings from './pages/Settings.svelte';
+  import { navigation } from './navigation';
+  import { matchRoute } from './routing';
+  import type { AdminBootstrap } from './bootstrap';
+
+  let { bootstrap }: { bootstrap: AdminBootstrap } = $props();
+
+  const can = (permission: string): boolean =>
+    bootstrap.permissions.includes('*') || bootstrap.permissions.includes(permission);
+
+  const readPath = (): string => window.location.hash.replace(/^#/, '') || '/';
+
+  let path = $state(readPath());
+
+  $effect(() => {
+    const onHashChange = (): void => {
+      path = readPath();
+    };
+
+    window.addEventListener('hashchange', onHashChange);
+
+    return () => window.removeEventListener('hashchange', onHashChange);
+  });
+
+  const flat: NavItem[] = navigation.flatMap((group) =>
+    group.items.flatMap((item) => [item, ...(item.children ?? [])]),
+  );
+
+  const activePath = $derived(path === '/' ? '#/' : '#/' + (path.split('/').filter(Boolean)[0] ?? ''));
+
+  const pageTitle = $derived.by(() => {
+    const target = '#' + path;
+    const match = flat
+      .filter((item) => item.href !== undefined && item.href !== '#/' && target.startsWith(item.href))
+      .sort((left, right) => (right.href?.length ?? 0) - (left.href?.length ?? 0))[0];
+
+    return match?.label ?? 'Dasbor';
+  });
+
+  const commands: CommandItem[] = [
+    { id: 'dashboard', label: 'Buka dasbor', group: 'Navigasi', icon: 'dashboard', onSelect: () => (window.location.hash = '#/') },
+    { id: 'profile', label: 'Profil saya', group: 'Navigasi', icon: 'users', onSelect: () => (window.location.hash = '#/profile') },
+    { id: 'settings', label: 'Pengaturan tampilan', group: 'Navigasi', icon: 'settings', onSelect: () => (window.location.hash = '#/settings') },
+  ];
+</script>
+
+<AppShell
+  nav={navigation}
+  {activePath}
+  {can}
+  title={bootstrap.title}
+  pageTitle={pageTitle}
+  user={{ name: bootstrap.user.name, email: bootstrap.user.email }}
+  {commands}
+  footerText="{bootstrap.title} · SmileCore Aurora UI"
+>
+  {#if path === '/'}
+    <Dashboard />
+  {:else if path === '/profile'}
+    <Profile {bootstrap} />
+  {:else if path === '/settings'}
+    <Settings />
+  {:else if path === '/notifications'}
+    <NotificationsPage />
+  {:else if matchRoute(path)}
+    {@const matched = matchRoute(path)}
+    {#if matched}
+      {@const Page = matched.route.component}
+      <Page {can} id={matched.id} />
+    {/if}
+  {:else}
+    <NotFound />
+  {/if}
+</AppShell>
