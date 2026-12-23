@@ -3,7 +3,7 @@
     "description": "SmileCore admin panel generator: Svelte 5 dashboard and CRUD screens wired to Aurora UI.",
     "type": "library",
     "license": "MIT",
-    "version": "1.0.0-rc2",
+    "version": "1.0.0-rc3",
     "homepage": "https://github.com/kusmadi/SmileCore",
     "support": {
         "issues": "https://github.com/kusmadi/SmileCore/issues",
@@ -23,8 +23,8 @@
     ],
     "require": {
         "php": ">=8.4.1",
-        "smilecore/smile": "1.0.0-rc2",
-        "smilecore/framework": "1.0.0-rc2"
+        "smilecore/smile": "1.0.0-rc3",
+        "smilecore/framework": "1.0.0-rc3"
     },
     "autoload": {
         "psr-4": {
